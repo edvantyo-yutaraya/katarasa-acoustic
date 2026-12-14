@@ -1,0 +1,6 @@
+{
+  "name": "Katarasa",
+  "description": "Aplikasi request lagu live performance di kafe secara real-time untuk pengunjung dan musisi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,284 @@
+{
+  "entities": {
+    "Stage": {
+      "title": "Stage",
+      "description": "Live cafe music performance session hosted by a performer or cafe.",
+      "type": "object",
+      "properties": {
+        "hostUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the stage host/performer."
+        },
+        "hostName": {
+          "type": "string",
+          "description": "Display name of the stage host."
+        },
+        "cafeName": {
+          "type": "string",
+          "description": "Name of the cafe hosting the live session."
+        },
+        "title": {
+          "type": "string",
+          "description": "Event or session title, e.g. Acoustic Friday Night."
+        },
+        "performerName": {
+          "type": "string",
+          "description": "Band or solo musician name performing live."
+        },
+        "joinCode": {
+          "type": "string",
+          "description": "Uppercase alphanumeric table code used by guests to join."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["live", "ended"],
+          "description": "Whether the live stage session is active or ended."
+        },
+        "acceptingRequests": {
+          "type": "boolean",
+          "description": "Whether guests can currently submit new song requests."
+        },
+        "memberUids": {
+          "type": "string",
+          "description": "Bounded array (<=200) of UIDs of host and joined guests."
+        },
+        "nowPlayingTitle": {
+          "type": "string",
+          "description": "Optional title of the song currently playing on stage."
+        },
+        "nowPlayingArtist": {
+          "type": "string",
+          "description": "Optional artist of the song currently playing on stage."
+        },
+        "nowPlayingRequester": {
+          "type": "string",
+          "description": "Optional name/table of the guest who requested the current song."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when stage was created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when stage was last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "hostUid",
+        "hostName",
+        "cafeName",
+        "title",
+        "performerName",
+        "joinCode",
+        "status",
+        "acceptingRequests",
+        "memberUids",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StageCodeLookup": {
+      "title": "StageCodeLookup",
+      "description": "Direct join-code lookup document mapping a cafe table code to a Stage document ID.",
+      "type": "object",
+      "properties": {
+        "stageId": {
+          "type": "string",
+          "description": "Referenced Stage document ID."
+        },
+        "hostUid": {
+          "type": "string",
+          "description": "UID of the stage host."
+        },
+        "cafeName": {
+          "type": "string",
+          "description": "Name of the cafe."
+        },
+        "title": {
+          "type": "string",
+          "description": "Session title."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["live", "ended"],
+          "description": "Current stage status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "stageId",
+        "hostUid",
+        "cafeName",
+        "title",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SongRequest": {
+      "title": "SongRequest",
+      "description": "Song request submitted by a cafe guest for a live stage session.",
+      "type": "object",
+      "properties": {
+        "stageId": {
+          "type": "string",
+          "description": "Parent Stage document ID."
+        },
+        "stageHostUid": {
+          "type": "string",
+          "description": "Denormalized host UID of the parent stage."
+        },
+        "requesterUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the requesting guest."
+        },
+        "requesterName": {
+          "type": "string",
+          "description": "Display name of the requesting guest."
+        },
+        "tableNumber": {
+          "type": "string",
+          "description": "Optional cafe table label or seat."
+        },
+        "songTitle": {
+          "type": "string",
+          "description": "Requested song title."
+        },
+        "artistName": {
+          "type": "string",
+          "description": "Original artist or band name."
+        },
+        "dedication": {
+          "type": "string",
+          "description": "Optional greeting or dedication message."
+        },
+        "vibeTag": {
+          "type": "string",
+          "description": "Optional musical mood or arrangement hint."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["queued", "playing", "played", "declined"],
+          "description": "Queue lifecycle status."
+        },
+        "upvoteCount": {
+          "type": "integer",
+          "description": "Total number of guest upvotes."
+        },
+        "upvoterUids": {
+          "type": "string",
+          "description": "Bounded array (<=200) of UIDs who upvoted this request."
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["live", "archived"],
+          "description": "Queue visibility flag for scoped live list queries."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "stageId",
+        "stageHostUid",
+        "requesterUid",
+        "requesterName",
+        "songTitle",
+        "artistName",
+        "status",
+        "upvoteCount",
+        "upvoterUids",
+        "visibility",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RepertoireSong": {
+      "title": "RepertoireSong",
+      "description": "Song from the performer's live cafe setlist/repertoire that guests can tap to request.",
+      "type": "object",
+      "properties": {
+        "stageId": {
+          "type": "string",
+          "description": "Parent Stage document ID."
+        },
+        "stageHostUid": {
+          "type": "string",
+          "description": "Denormalized host UID of the parent stage."
+        },
+        "title": {
+          "type": "string",
+          "description": "Song title."
+        },
+        "artist": {
+          "type": "string",
+          "description": "Original artist name."
+        },
+        "genre": {
+          "type": "string",
+          "description": "Optional genre or tempo tag."
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["live"],
+          "description": "Visibility flag for scoped live repertoire queries."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "stageId",
+        "stageHostUid",
+        "title",
+        "artist",
+        "visibility",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/stages/{stageId}": {
+      "schema": { "$ref": "#/entities/Stage" },
+      "description": "Live cafe performance stages created by performers/hosts and joined by guests."
+    },
+    "/stage_codes/{joinCode}": {
+      "schema": { "$ref": "#/entities/StageCodeLookup" },
+      "description": "Non-listable lookup table mapping cafe table join codes to live stage IDs."
+    },
+    "/stages/{stageId}/requests/{requestId}": {
+      "schema": { "$ref": "#/entities/SongRequest" },
+      "description": "Real-time song requests submitted and upvoted by guests during a live cafe performance."
+    },
+    "/stages/{stageId}/repertoire/{songId}": {
+      "schema": { "$ref": "#/entities/RepertoireSong" },
+      "description": "Performer's curated repertoire of songs available for quick request during a live session."
+    }
+  }
+}

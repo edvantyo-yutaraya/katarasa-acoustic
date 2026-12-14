@@ -1,0 +1,16 @@
+<resources>
+    <string name="app_name">Katarasa</string>
+    <string name="tagline_hero">Katarasa Friday Night Acoustic</string>
+    <string name="welcome_subtitle">Request lagu favoritmu langsung ke musisi dari meja kafe, lihat lagu yang sedang dimainkan, dan dukung request lain secara real-time.</string>
+    <string name="sign_in_google">Masuk dengan Google</string>
+    <string name="sign_out">Keluar</string>
+    <string name="lobby_title">Panggung Live</string>
+    <string name="join_stage_cta">Gabung Kode Panggung</string>
+    <string name="create_stage_cta">Buka Panggung Kafe</string>
+    <string name="request_song_cta">Request Lagu</string>
+    <string name="empty_queue_title">Playlist Hari Ini belum diisi</string>
+    <string name="empty_queue_subtitle">Musisi belum menambahkan daftar lagu malam ini. Cek kembali sebentar lagi untuk vote lagu favoritmu!</string>
+    <string name="empty_repertoire_title">Daftar lagu band masih kosong</string>
+    <string name="empty_repertoire_subtitle">Tambahkan lagu andalanmu agar pengunjung bisa langsung tap untuk request.</string>
+    <string name="yutaraya_footer">Semua artis performer tergabung dalam Yutaraya Creative Production. Untuk Info &amp; Booking di (WA) 081346651417</string>
+</resources>

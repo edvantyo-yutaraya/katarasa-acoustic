@@ -1,0 +1,344 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidJoinCode(code) {
+      return code is string && code.size() >= 4 && code.size() <= 10 && code.matches('^[A-Z0-9]+$');
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || data[key] == null || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    // --- ENTITY VALIDATION HELPERS ---
+    function isValidStage(data) {
+      return data.hostUid is string && data.hostUid.size() >= 1 && data.hostUid.size() <= 128 &&
+             data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 60 &&
+             data.cafeName is string && data.cafeName.size() >= 1 && data.cafeName.size() <= 80 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+             data.performerName is string && data.performerName.size() >= 1 && data.performerName.size() <= 60 &&
+             isValidJoinCode(data.joinCode) &&
+             data.status in ['live', 'ended'] &&
+             data.acceptingRequests is bool &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 200 &&
+             data.memberUids[0] is string &&
+             data.hostUid in data.memberUids &&
+             isOptionalString(data, 'nowPlayingTitle', 100) &&
+             isOptionalString(data, 'nowPlayingArtist', 80) &&
+             isOptionalString(data, 'nowPlayingRequester', 60) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidStageCode(data) {
+      return isValidId(data.stageId) &&
+             data.hostUid is string && data.hostUid.size() >= 1 && data.hostUid.size() <= 128 &&
+             data.cafeName is string && data.cafeName.size() >= 1 && data.cafeName.size() <= 80 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+             data.status in ['live', 'ended'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSongRequest(data) {
+      return isValidId(data.stageId) &&
+             data.stageHostUid is string && data.stageHostUid.size() >= 1 && data.stageHostUid.size() <= 128 &&
+             data.requesterUid is string && data.requesterUid.size() >= 1 && data.requesterUid.size() <= 128 &&
+             data.requesterName is string && data.requesterName.size() >= 1 && data.requesterName.size() <= 50 &&
+             isOptionalString(data, 'tableNumber', 20) &&
+             data.songTitle is string && data.songTitle.size() >= 1 && data.songTitle.size() <= 100 &&
+             data.artistName is string && data.artistName.size() >= 1 && data.artistName.size() <= 80 &&
+             isOptionalString(data, 'dedication', 160) &&
+             isOptionalString(data, 'vibeTag', 30) &&
+             data.status in ['queued', 'playing', 'played', 'declined'] &&
+             data.upvoteCount is int && data.upvoteCount >= 0 && data.upvoteCount <= 1000 &&
+             data.upvoterUids is list && data.upvoterUids.size() <= 200 &&
+             (data.upvoterUids.size() == 0 || data.upvoterUids[0] is string) &&
+             data.visibility in ['live', 'archived'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRepertoireSong(data) {
+      return isValidId(data.stageId) &&
+             data.stageHostUid is string && data.stageHostUid.size() >= 1 && data.stageHostUid.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.artist is string && data.artist.size() >= 1 && data.artist.size() <= 80 &&
+             isOptionalString(data, 'genre', 30) &&
+             data.visibility == 'live' &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- COLLECTION RULES ---
+
+    match /stages/{stageId} {
+      allow get: if isSignedIn() &&
+                    isValidId(stageId) &&
+                    (existing().hostUid == request.auth.uid || request.auth.uid in existing().memberUids);
+
+      allow list: if isSignedIn() &&
+                     (resource.data.hostUid == request.auth.uid || request.auth.uid in resource.data.memberUids);
+
+      allow create: if isSignedIn() &&
+                       isValidId(stageId) &&
+                       incoming().hostUid == request.auth.uid &&
+                       request.auth.uid in incoming().memberUids &&
+                       incoming().status == 'live' &&
+                       incoming().keys().hasAll([
+                         'hostUid', 'hostName', 'cafeName', 'title', 'performerName',
+                         'joinCode', 'status', 'acceptingRequests', 'memberUids',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'hostUid', 'hostName', 'cafeName', 'title', 'performerName',
+                         'joinCode', 'status', 'acceptingRequests', 'memberUids',
+                         'nowPlayingTitle', 'nowPlayingArtist', 'nowPlayingRequester',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidStage(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(stageId) &&
+                       isValidStage(incoming()) &&
+                       incoming().hostUid == existing().hostUid &&
+                       incoming().joinCode == existing().joinCode &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Action 1: Host updates stage details, now playing banner, or live/ended status
+                         (
+                           existing().hostUid == request.auth.uid &&
+                           existing().status == 'live' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'cafeName', 'title', 'performerName', 'status', 'acceptingRequests',
+                             'nowPlayingTitle', 'nowPlayingArtist', 'nowPlayingRequester', 'updatedAt'
+                           ])
+                         ) ||
+                         // Action 2: Guest joins an active live stage using join code
+                         (
+                           existing().status == 'live' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']) &&
+                           request.auth.uid in incoming().memberUids &&
+                           incoming().memberUids.hasAll(existing().memberUids) &&
+                           incoming().memberUids.size() <= existing().memberUids.size() + 1
+                         ) ||
+                         // Action 3: Guest leaves a stage (host cannot remove self)
+                         (
+                           request.auth.uid in existing().memberUids &&
+                           existing().hostUid != request.auth.uid &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']) &&
+                           !(request.auth.uid in incoming().memberUids) &&
+                           existing().memberUids.hasAll(incoming().memberUids) &&
+                           existing().memberUids.size() <= incoming().memberUids.size() + 1
+                         )
+                       );
+
+      allow delete: if isSignedIn() &&
+                       isValidId(stageId) &&
+                       existing().hostUid == request.auth.uid;
+
+      // Subcollection: Live Song Requests
+      match /requests/{requestId} {
+        allow get: if isSignedIn() &&
+                      isValidId(stageId) &&
+                      isValidId(requestId) &&
+                      (
+                        existing().stageHostUid == request.auth.uid ||
+                        existing().requesterUid == request.auth.uid ||
+                        existing().visibility == 'live'
+                      );
+
+        allow list: if isSignedIn() &&
+                       (
+                         resource.data.stageHostUid == request.auth.uid ||
+                         resource.data.requesterUid == request.auth.uid ||
+                         resource.data.visibility == 'live'
+                       );
+
+        allow create: if isSignedIn() &&
+                         isValidId(stageId) &&
+                         isValidId(requestId) &&
+                         incoming().stageId == stageId &&
+                         incoming().requesterUid == request.auth.uid &&
+                         incoming().status == 'queued' &&
+                         incoming().visibility == 'live' &&
+                         incoming().upvoteCount == 1 &&
+                         incoming().upvoterUids.size() == 1 &&
+                         incoming().upvoterUids[0] == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'stageId', 'stageHostUid', 'requesterUid', 'requesterName',
+                           'songTitle', 'artistName', 'status', 'upvoteCount',
+                           'upvoterUids', 'visibility', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'stageId', 'stageHostUid', 'requesterUid', 'requesterName',
+                           'tableNumber', 'songTitle', 'artistName', 'dedication',
+                           'vibeTag', 'status', 'upvoteCount', 'upvoterUids',
+                           'visibility', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidSongRequest(incoming()) &&
+                         exists(/databases/$(database)/documents/stages/$(stageId)) &&
+                         get(/databases/$(database)/documents/stages/$(stageId)).data.status == 'live' &&
+                         get(/databases/$(database)/documents/stages/$(stageId)).data.acceptingRequests == true &&
+                         get(/databases/$(database)/documents/stages/$(stageId)).data.hostUid == incoming().stageHostUid &&
+                         request.auth.uid in get(/databases/$(database)/documents/stages/$(stageId)).data.memberUids;
+
+        allow update: if isSignedIn() &&
+                         isValidId(stageId) &&
+                         isValidId(requestId) &&
+                         isValidSongRequest(incoming()) &&
+                         incoming().stageId == existing().stageId &&
+                         incoming().stageHostUid == existing().stageHostUid &&
+                         incoming().requesterUid == existing().requesterUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         existing().status in ['queued', 'playing'] &&
+                         (
+                           // Action 1: Host transitions status (queued -> playing -> played, or queued -> declined)
+                           (
+                             existing().stageHostUid == request.auth.uid &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+                           ) ||
+                           // Action 2: Stage member toggles upvote on a queued request
+                           (
+                             existing().status == 'queued' &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['upvoteCount', 'upvoterUids', 'updatedAt']) &&
+                             (
+                               (
+                                 !(request.auth.uid in existing().upvoterUids) &&
+                                 request.auth.uid in incoming().upvoterUids &&
+                                 incoming().upvoterUids.hasAll(existing().upvoterUids) &&
+                                 incoming().upvoterUids.size() == existing().upvoterUids.size() + 1 &&
+                                 incoming().upvoteCount == existing().upvoteCount + 1
+                               ) ||
+                               (
+                                 request.auth.uid in existing().upvoterUids &&
+                                 !(request.auth.uid in incoming().upvoterUids) &&
+                                 existing().upvoterUids.hasAll(incoming().upvoterUids) &&
+                                 incoming().upvoterUids.size() == existing().upvoterUids.size() - 1 &&
+                                 incoming().upvoteCount == existing().upvoteCount - 1
+                               )
+                             )
+                           ) ||
+                           // Action 3: Requester edits own queued song details
+                           (
+                             existing().requesterUid == request.auth.uid &&
+                             existing().status == 'queued' &&
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'songTitle', 'artistName', 'tableNumber', 'dedication', 'vibeTag', 'updatedAt'
+                             ])
+                           )
+                         );
+
+        allow delete: if isSignedIn() &&
+                         isValidId(stageId) &&
+                         isValidId(requestId) &&
+                         (
+                           existing().stageHostUid == request.auth.uid ||
+                           (existing().requesterUid == request.auth.uid && existing().status == 'queued')
+                         );
+      }
+
+      // Subcollection: Performer's Live Repertoire / Songbook
+      match /repertoire/{songId} {
+        allow get: if isSignedIn() &&
+                      isValidId(stageId) &&
+                      isValidId(songId) &&
+                      (existing().stageHostUid == request.auth.uid || existing().visibility == 'live');
+
+        allow list: if isSignedIn() &&
+                       (resource.data.stageHostUid == request.auth.uid || resource.data.visibility == 'live');
+
+        allow create: if isSignedIn() &&
+                         isValidId(stageId) &&
+                         isValidId(songId) &&
+                         incoming().stageId == stageId &&
+                         incoming().stageHostUid == request.auth.uid &&
+                         incoming().visibility == 'live' &&
+                         incoming().keys().hasAll([
+                           'stageId', 'stageHostUid', 'title', 'artist', 'visibility', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'stageId', 'stageHostUid', 'title', 'artist', 'genre', 'visibility', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidRepertoireSong(incoming()) &&
+                         exists(/databases/$(database)/documents/stages/$(stageId)) &&
+                         get(/databases/$(database)/documents/stages/$(stageId)).data.hostUid == request.auth.uid;
+
+        allow update: if isSignedIn() &&
+                         isValidId(stageId) &&
+                         isValidId(songId) &&
+                         existing().stageHostUid == request.auth.uid &&
+                         incoming().stageId == existing().stageId &&
+                         incoming().stageHostUid == existing().stageHostUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidRepertoireSong(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'artist', 'genre', 'updatedAt']);
+
+        allow delete: if isSignedIn() &&
+                         isValidId(stageId) &&
+                         isValidId(songId) &&
+                         existing().stageHostUid == request.auth.uid;
+      }
+    }
+
+    match /stage_codes/{joinCode} {
+      allow get: if isSignedIn() && isValidJoinCode(joinCode);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidJoinCode(joinCode) &&
+                       incoming().hostUid == request.auth.uid &&
+                       incoming().status == 'live' &&
+                       incoming().keys().hasAll([
+                         'stageId', 'hostUid', 'cafeName', 'title', 'status', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'stageId', 'hostUid', 'cafeName', 'title', 'status', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidStageCode(incoming()) &&
+                       existsAfter(/databases/$(database)/documents/stages/$(incoming().stageId));
+
+      allow update: if isSignedIn() &&
+                       isValidJoinCode(joinCode) &&
+                       existing().hostUid == request.auth.uid &&
+                       incoming().hostUid == existing().hostUid &&
+                       incoming().stageId == existing().stageId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidStageCode(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'cafeName', 'title', 'status', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() &&
+                       isValidJoinCode(joinCode) &&
+                       existing().hostUid == request.auth.uid;
+    }
+  }
+}
